@@ -3,6 +3,7 @@
   const CHUNK_LENGTH = 512 * 1024;
   const MAX_DOCUMENT_PARTS = 4096;
   const UPLOAD_CONCURRENCY = 3;
+  const DOWNLOAD_CONCURRENCY = 6;
   const REQUEST_TIMEOUT_MS = 90000;
   const documentCodec = root.LectureDocument || (typeof require !== "undefined" ? require("./lecture-document.js") : null);
 
@@ -129,12 +130,27 @@
       } catch (error) { this.token = ""; throw error; }
     }
 
+    async mapParts(count, task) {
+      const results = new Array(count);
+      let next = 0, failure;
+      const worker = async () => {
+        while (!failure) {
+          const part = next++;
+          if (part >= count) return;
+          try { results[part] = await task(part); }
+          catch (error) { failure ||= error; }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(DOWNLOAD_CONCURRENCY, count) }, worker));
+      if (failure) throw failure;
+      return results;
+    }
+
     async decode(manifest, readPart) {
       if (!manifest) return { manifest: null, lectures: null };
       if (!/^[a-f0-9-]{36}$/i.test(manifest.id) || !Number.isInteger(manifest.parts) || manifest.parts < 1 || manifest.parts > (manifest.format === 2 ? MAX_DOCUMENT_PARTS : 400)) throw new Error("GitHub ders kaydı geçersiz; yerel notlar korunuyor.");
       if (manifest.format === 2) return this.decodeDocument(manifest, readPart);
-      const chunks = [];
-      for (let part = 0; part < manifest.parts; part += 1) chunks.push(await readPart(`data/snapshots/${manifest.id}/${part}.txt`));
+      const chunks = await this.mapParts(manifest.parts, part => readPart(`data/snapshots/${manifest.id}/${part}.txt`));
       const text = chunks.join("");
       if (await this.digest(text) !== manifest.digest) throw new Error("GitHub kaydının bütünlüğü doğrulanamadı; yerel notlar korunuyor.");
       const lectures = JSON.parse(text);
@@ -144,27 +160,32 @@
 
     async decodeDocument(manifest, readPart) {
       if (!Array.isArray(manifest.hashes) || manifest.hashes.length !== manifest.parts || await this.digest(JSON.stringify(manifest.hashes)) !== manifest.digest) throw new Error("GitHub kaydının bütünlüğü doğrulanamadı; yerel notlar korunuyor.");
-      const decoder = documentCodec.decoder();
-      for (let part = 0; part < manifest.parts; part += 1) {
+      const texts = await this.mapParts(manifest.parts, async part => {
         const stored = await readPart(`data/snapshots/${manifest.id}/${part}.txt`);
         let text;
         try { text = await documentCodec.unpack(stored, manifest.encodings?.[part] || "plain"); }
         catch { throw new Error("GitHub kaydının bütünlüğü doğrulanamadı; yerel notlar korunuyor."); }
         if (await this.digest(text) !== manifest.hashes[part]) throw new Error("GitHub kaydının bütünlüğü doğrulanamadı; yerel notlar korunuyor.");
-        decoder.add(text);
-      }
+        return text;
+      });
+      const decoder = documentCodec.decoder();
+      for (const text of texts) decoder.add(text);
       const lectures = decoder.result();
       if (!Array.isArray(lectures)) throw new Error("GitHub ders kaydı okunamadı.");
       return { manifest, lectures };
     }
 
     /** Reads the published Pages files without asking visitors to sign in. */
-    async readPublished() {
+    async readPublished({ skipLecturesForDigest = null, partLength = null } = {}) {
       const response = await this.fetch(new URL(`${MANIFEST}?v=${Date.now()}`, this.baseUrl), { cache: "no-store" });
       if (response.status === 404) return { manifest: null, lectures: null };
       if (!response.ok) throw new Error("Yayımlanmış ders kaydı okunamadı.");
-      return this.decode(await response.json(), async path => {
-        const part = await this.fetch(new URL(path, this.baseUrl), { cache: "no-store" });
+      const manifest = await response.json();
+      if (manifest && skipLecturesForDigest && manifest.format === 2 && manifest.partLength === partLength && manifest.digest === skipLecturesForDigest) {
+        return { manifest, lectures: null, unchanged: true };
+      }
+      return this.decode(manifest, async path => {
+        const part = await this.fetch(new URL(path, this.baseUrl));
         if (!part.ok) throw new Error("Yayın dosyası henüz hazır değil. Notlarınız korunuyor.");
         return part.text();
       });

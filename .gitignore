@@ -11,3 +11,6 @@ approval-worker/target/
 approval-worker/build/
 approval-worker/.wrangler/
 approval-worker/.dev.vars*
+CokOnemliGoogleCloud.json
+client_secret_*.json
+worktrees/

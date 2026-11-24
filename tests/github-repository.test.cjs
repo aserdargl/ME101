@@ -169,3 +169,34 @@ test("the first unchanged legacy publication also removes obsolete snapshot file
   assert.equal(latest.has("data/snapshots/obsolete/0.txt"), false);
   assert.deepEqual((await repository.readPublished()).lectures, notes);
 });
+
+test("readPublished downloads snapshot parts concurrently and skips part fetches when digest matches", async () => {
+  const server = fakeGitHub();
+  let active = 0, maximum = 0, partFetches = 0;
+  const fetch = async (url, options) => {
+    const textUrl = String(url);
+    if (textUrl.includes("/data/snapshots/")) {
+      partFetches += 1;
+      active += 1;
+      maximum = Math.max(maximum, active);
+      await new Promise(resolve => setTimeout(resolve, 15));
+      active -= 1;
+    }
+    return server.fetch(url, options);
+  };
+  const repository = new GitHubLectureRepository({
+    owner: "aserdargl", repository: "ME101", fetch, crypto: webcrypto, baseUrl: "https://aserdargl.github.io/ME101/"
+  });
+  await repository.login("synthetic");
+  const lectures = [{ id: "parallel-read", slides: Array.from({ length: 40 }, (_, index) => ({ image: "B".repeat(256 * 1024) + index })) }];
+  const manifest = await repository.publish(lectures, await repository.readCurrent());
+  assert.ok(manifest.parts >= 3, "fixture should span multiple snapshot parts");
+  const loaded = await repository.readPublished();
+  assert.deepEqual(loaded.lectures, lectures);
+  assert.ok(maximum >= 2 && maximum <= 6, `expected bounded concurrent downloads, got ${maximum}`);
+  const fetchesBeforeSkip = partFetches;
+  const skipped = await repository.readPublished({ skipLecturesForDigest: manifest.digest, partLength: manifest.partLength });
+  assert.equal(skipped.unchanged, true);
+  assert.equal(skipped.lectures, null);
+  assert.equal(partFetches, fetchesBeforeSkip, "matching digest must skip snapshot part downloads");
+});

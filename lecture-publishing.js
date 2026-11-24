@@ -165,9 +165,20 @@
     });
     if (root.MEE101_GITHUB_ENABLED === false) { message("Ayrı test ortamı · GitHub kayıtlarına bağlantı yok."); return; }
     try {
-      const remote = await repository.readPublished();
+      const knownHash = options.hasLocalData && typeof repository.documentDigest === "function"
+        ? await repository.documentDigest(getLectures()) : null;
+      const remote = await repository.readPublished({
+        skipLecturesForDigest: knownHash,
+        partLength: root.LectureDocument?.partLength
+      });
       version = remote.manifest?.id || null;
-      const localHash = remote.manifest ? await repository.documentDigest(getLectures()) : null;
+      if (remote.unchanged && remote.manifest) {
+        synchronized = true;
+        rememberDigest(remote.manifest.digest);
+        message("GitHub ortak ders kaydı · Tüm cihazlardan erişilebilir.");
+        return;
+      }
+      const localHash = remote.manifest ? (knownHash ?? await repository.documentDigest(getLectures())) : null;
       const currentEncoding = remote.manifest?.format === 2 && remote.manifest.partLength === root.LectureDocument?.partLength;
       const remoteHash = currentEncoding ? remote.manifest.digest : remote.lectures ? await repository.documentDigest(remote.lectures) : null;
       synchronized = Boolean(remote.manifest && (remoteHash === localHash || localStorage.getItem(SYNC_KEY) === localHash));

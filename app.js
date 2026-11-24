@@ -769,6 +769,7 @@ function openLecture(lectureId, startInPresentation = false) {
   });
 
   slidesContainer.innerHTML = "";
+  const slidesFragment = document.createDocumentFragment();
   lec.slides.forEach((s, idx) => {
     const slideEl = document.createElement("section");
     slideEl.className = "slide";
@@ -793,18 +794,10 @@ function openLecture(lectureId, startInPresentation = false) {
       <div class="slide-body-web ${visibility.web ? "" : "hidden"}" data-rendered="${needsWebBody}">${needsWebBody ? s.html || "" : ""}</div>
       </div>
     `;
-    slidesContainer.appendChild(slideEl);
     slideEl.querySelector("[data-slide-view-select]").value = effectiveMode;
+    slidesFragment.appendChild(slideEl);
   });
-
-  document.querySelectorAll(".btn-edit-this-slide").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      if (!isAdminAuthenticated || !currentLecture) return;
-      const idx = parseInt(btn.dataset.editSlideIdx, 10);
-      openEditLectureModal(currentLecture.id, idx);
-    });
-  });
+  slidesContainer.appendChild(slidesFragment);
 
   syncSlideViewSelectors();
   initSimulations();
@@ -3053,10 +3046,13 @@ function togglePen(forceState) {
   }
 }
 
+let drawingCanvasRect = null;
+
 function resizeDrawingCanvas() {
   const rect = slidesViewport.getBoundingClientRect();
   drawingCanvas.width = rect.width;
   drawingCanvas.height = rect.height;
+  drawingCanvasRect = null;
 }
 
 function clearCanvas() {
@@ -3066,14 +3062,14 @@ function clearCanvas() {
 drawingCanvas.addEventListener("mousedown", (e) => {
   if (!isPenActive) return;
   isDrawing = true;
-  const rect = drawingCanvas.getBoundingClientRect();
+  drawingCanvasRect = drawingCanvas.getBoundingClientRect();
   drawCtx.beginPath();
-  drawCtx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+  drawCtx.moveTo(e.clientX - drawingCanvasRect.left, e.clientY - drawingCanvasRect.top);
 });
 
 drawingCanvas.addEventListener("mousemove", (e) => {
   if (!isPenActive || !isDrawing) return;
-  const rect = drawingCanvas.getBoundingClientRect();
+  const rect = drawingCanvasRect || (drawingCanvasRect = drawingCanvas.getBoundingClientRect());
   drawCtx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
   drawCtx.strokeStyle = "#9b2226";
   drawCtx.lineWidth = 3;
@@ -3083,6 +3079,16 @@ drawingCanvas.addEventListener("mousemove", (e) => {
 
 window.addEventListener("mouseup", () => {
   isDrawing = false;
+  drawingCanvasRect = null;
+});
+
+slidesContainer.addEventListener("click", (e) => {
+  const btn = e.target.closest(".btn-edit-this-slide");
+  if (!btn) return;
+  e.stopPropagation();
+  if (!isAdminAuthenticated || !currentLecture) return;
+  const idx = parseInt(btn.dataset.editSlideIdx, 10);
+  openEditLectureModal(currentLecture.id, idx);
 });
 
 window.addEventListener("mousemove", (e) => {

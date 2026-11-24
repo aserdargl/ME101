@@ -491,37 +491,38 @@ window.PORTAL_ENGLISH = {
     "script", "style", "[contenteditable]", "[data-language-toggle]",
     ".slide-kicker", ".slide > h2", ".slide-content > h2",
     ".slide-body-web", ".slide-body-ppt", ".edit-thumb-preview", ".edit-thumb-title",
-    ".edit-live-preview-stage",
+    ".edit-live-preview-stage", ".sim-readout",
     ".roster-item", "[data-roster-value]"
   ].join(",");
   let language = "en";
 
+  const ENGLISH_PATTERNS = [
+    [/^(.+) · HTML eklendi\. Kalıcı olması için Değişiklikleri Kaydet düğmesine basın\.$/, "$1 · HTML inserted. Select Save Changes to keep it."],
+    [/^Drive yedeği kaydediliyor · (\d+)\/(\d+) parça$/, "Saving Drive backup · $1/$2 parts"],
+    [/^Drive ders dosyaları kaydediliyor · (\d+)\/(\d+) dosya$/, "Saving lesson files to Drive · $1/$2 files"],
+    [/^Drive’a yükleniyor · %(\d+)$/, "Uploading to Drive · $1%"],
+    [/^Aktarım hazırlanıyor · (\d+) parça hazır$/, "Preparing transfer · $1 parts ready"],
+    [/^GitHub’a aktarılıyor · (\d+)\/(\d+) parça · %(\d+)$/, "Transferring to GitHub · $1/$2 parts · $3%"],
+    [/^(.+) · Yerel notlar korunuyor\. Yeniden aktarırken tamamlanan parçalar kullanılacak\.$/, (_, reason) => `${english(reason)} · Local notes are preserved. Retry Transfer to reuse completed parts.`],
+    [/^(\d+)\.\s*Hafta$/i, "Week $1"],
+    [/^(\d+)\.\s*Hafta:\s*(.+)$/i, (_, week, title) => `Week ${week}: ${english(title)}`],
+    [/^1 Slayt$/, "1 Slide"], [/^(\d+) Slayt$/, "$1 Slides"], [/^(\d+)\. Slayt$/, "Slide $1"],
+    [/^Slayt (\d+) \/ (\d+)$/, "Slide $1 / $2"],
+    [/^Adım (\d+)\/(\d+)$/, "Step $1/$2"],
+    [/^Seçili: Slayt (\d+) \/ (\d+)$/, "Selected: Slide $1 / $2"],
+    [/^(.+) — Dersi ve Slaytları Düzenle$/, "$1 — Edit Lesson and Slides"],
+    [/^(\d+) ders gösteriliyor\.$/, "$1 lessons shown."],
+    [/^(\d+) Yıldız Ver$/, "Rate $1 Stars"],
+    [/^\+ (\d+) ile (\d+) Arasına:$/, "+ Insert Between $1 and $2:"],
+    [/^Simülasyon \((.+)\)$/, "Simulation ($1)"],
+    [/^Teknik Simülasyon Slaytı \((.+)\)$/, "Technical Simulation Slide ($1)"],
+    [/^(\d+) oy$/, "$1 votes"],
+    [/^\((\d+) oy( • Sizin: (\d+)★)?\)$/, (_, count, vote, score) => `(${count} votes${vote ? ` • Yours: ${score}★` : ""})`]
+  ];
+
   function english(text) {
     if (Object.hasOwn(translations, text)) return translations[text];
-    const patterns = [
-      [/^(.+) · HTML eklendi\. Kalıcı olması için Değişiklikleri Kaydet düğmesine basın\.$/, "$1 · HTML inserted. Select Save Changes to keep it."],
-      [/^Drive yedeği kaydediliyor · (\d+)\/(\d+) parça$/, "Saving Drive backup · $1/$2 parts"],
-      [/^Drive ders dosyaları kaydediliyor · (\d+)\/(\d+) dosya$/, "Saving lesson files to Drive · $1/$2 files"],
-      [/^Drive’a yükleniyor · %(\d+)$/, "Uploading to Drive · $1%"],
-      [/^Aktarım hazırlanıyor · (\d+) parça hazır$/, "Preparing transfer · $1 parts ready"],
-      [/^GitHub’a aktarılıyor · (\d+)\/(\d+) parça · %(\d+)$/, "Transferring to GitHub · $1/$2 parts · $3%"],
-      [/^(.+) · Yerel notlar korunuyor\. Yeniden aktarırken tamamlanan parçalar kullanılacak\.$/, (_, reason) => `${english(reason)} · Local notes are preserved. Retry Transfer to reuse completed parts.`],
-      [/^(\d+)\.\s*Hafta$/i, "Week $1"],
-      [/^(\d+)\.\s*Hafta:\s*(.+)$/i, (_, week, title) => `Week ${week}: ${english(title)}`],
-      [/^1 Slayt$/, "1 Slide"], [/^(\d+) Slayt$/, "$1 Slides"], [/^(\d+)\. Slayt$/, "Slide $1"],
-      [/^Slayt (\d+) \/ (\d+)$/, "Slide $1 / $2"],
-      [/^Adım (\d+)\/(\d+)$/, "Step $1/$2"],
-      [/^Seçili: Slayt (\d+) \/ (\d+)$/, "Selected: Slide $1 / $2"],
-      [/^(.+) — Dersi ve Slaytları Düzenle$/, "$1 — Edit Lesson and Slides"],
-      [/^(\d+) ders gösteriliyor\.$/, "$1 lessons shown."],
-      [/^(\d+) Yıldız Ver$/, "Rate $1 Stars"],
-      [/^\+ (\d+) ile (\d+) Arasına:$/, "+ Insert Between $1 and $2:"],
-      [/^Simülasyon \((.+)\)$/, "Simulation ($1)"],
-      [/^Teknik Simülasyon Slaytı \((.+)\)$/, "Technical Simulation Slide ($1)"],
-      [/^(\d+) oy$/, "$1 votes"],
-      [/^\((\d+) oy( • Sizin: (\d+)★)?\)$/, (_, count, vote, score) => `(${count} votes${vote ? ` • Yours: ${score}★` : ""})`]
-    ];
-    for (const [pattern, replacement] of patterns) {
+    for (const [pattern, replacement] of ENGLISH_PATTERNS) {
       if (pattern.test(text)) return text.replace(pattern, replacement);
     }
     return text;
@@ -1673,6 +1674,7 @@ window.PdfPreview = (() => {
   const CHUNK_LENGTH = 512 * 1024;
   const MAX_DOCUMENT_PARTS = 4096;
   const UPLOAD_CONCURRENCY = 3;
+  const DOWNLOAD_CONCURRENCY = 6;
   const REQUEST_TIMEOUT_MS = 90000;
   const documentCodec = root.LectureDocument || (typeof require !== "undefined" ? require("./lecture-document.js") : null);
 
@@ -1799,12 +1801,27 @@ window.PdfPreview = (() => {
       } catch (error) { this.token = ""; throw error; }
     }
 
+    async mapParts(count, task) {
+      const results = new Array(count);
+      let next = 0, failure;
+      const worker = async () => {
+        while (!failure) {
+          const part = next++;
+          if (part >= count) return;
+          try { results[part] = await task(part); }
+          catch (error) { failure ||= error; }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(DOWNLOAD_CONCURRENCY, count) }, worker));
+      if (failure) throw failure;
+      return results;
+    }
+
     async decode(manifest, readPart) {
       if (!manifest) return { manifest: null, lectures: null };
       if (!/^[a-f0-9-]{36}$/i.test(manifest.id) || !Number.isInteger(manifest.parts) || manifest.parts < 1 || manifest.parts > (manifest.format === 2 ? MAX_DOCUMENT_PARTS : 400)) throw new Error("GitHub ders kaydı geçersiz; yerel notlar korunuyor.");
       if (manifest.format === 2) return this.decodeDocument(manifest, readPart);
-      const chunks = [];
-      for (let part = 0; part < manifest.parts; part += 1) chunks.push(await readPart(`data/snapshots/${manifest.id}/${part}.txt`));
+      const chunks = await this.mapParts(manifest.parts, part => readPart(`data/snapshots/${manifest.id}/${part}.txt`));
       const text = chunks.join("");
       if (await this.digest(text) !== manifest.digest) throw new Error("GitHub kaydının bütünlüğü doğrulanamadı; yerel notlar korunuyor.");
       const lectures = JSON.parse(text);
@@ -1814,27 +1831,32 @@ window.PdfPreview = (() => {
 
     async decodeDocument(manifest, readPart) {
       if (!Array.isArray(manifest.hashes) || manifest.hashes.length !== manifest.parts || await this.digest(JSON.stringify(manifest.hashes)) !== manifest.digest) throw new Error("GitHub kaydının bütünlüğü doğrulanamadı; yerel notlar korunuyor.");
-      const decoder = documentCodec.decoder();
-      for (let part = 0; part < manifest.parts; part += 1) {
+      const texts = await this.mapParts(manifest.parts, async part => {
         const stored = await readPart(`data/snapshots/${manifest.id}/${part}.txt`);
         let text;
         try { text = await documentCodec.unpack(stored, manifest.encodings?.[part] || "plain"); }
         catch { throw new Error("GitHub kaydının bütünlüğü doğrulanamadı; yerel notlar korunuyor."); }
         if (await this.digest(text) !== manifest.hashes[part]) throw new Error("GitHub kaydının bütünlüğü doğrulanamadı; yerel notlar korunuyor.");
-        decoder.add(text);
-      }
+        return text;
+      });
+      const decoder = documentCodec.decoder();
+      for (const text of texts) decoder.add(text);
       const lectures = decoder.result();
       if (!Array.isArray(lectures)) throw new Error("GitHub ders kaydı okunamadı.");
       return { manifest, lectures };
     }
 
     /** Reads the published Pages files without asking visitors to sign in. */
-    async readPublished() {
+    async readPublished({ skipLecturesForDigest = null, partLength = null } = {}) {
       const response = await this.fetch(new URL(`${MANIFEST}?v=${Date.now()}`, this.baseUrl), { cache: "no-store" });
       if (response.status === 404) return { manifest: null, lectures: null };
       if (!response.ok) throw new Error("Yayımlanmış ders kaydı okunamadı.");
-      return this.decode(await response.json(), async path => {
-        const part = await this.fetch(new URL(path, this.baseUrl), { cache: "no-store" });
+      const manifest = await response.json();
+      if (manifest && skipLecturesForDigest && manifest.format === 2 && manifest.partLength === partLength && manifest.digest === skipLecturesForDigest) {
+        return { manifest, lectures: null, unchanged: true };
+      }
+      return this.decode(manifest, async path => {
+        const part = await this.fetch(new URL(path, this.baseUrl));
         if (!part.ok) throw new Error("Yayın dosyası henüz hazır değil. Notlarınız korunuyor.");
         return part.text();
       });
@@ -2143,9 +2165,20 @@ window.PdfPreview = (() => {
     });
     if (root.MEE101_GITHUB_ENABLED === false) { message("Ayrı test ortamı · GitHub kayıtlarına bağlantı yok."); return; }
     try {
-      const remote = await repository.readPublished();
+      const knownHash = options.hasLocalData && typeof repository.documentDigest === "function"
+        ? await repository.documentDigest(getLectures()) : null;
+      const remote = await repository.readPublished({
+        skipLecturesForDigest: knownHash,
+        partLength: root.LectureDocument?.partLength
+      });
       version = remote.manifest?.id || null;
-      const localHash = remote.manifest ? await repository.documentDigest(getLectures()) : null;
+      if (remote.unchanged && remote.manifest) {
+        synchronized = true;
+        rememberDigest(remote.manifest.digest);
+        message("GitHub ortak ders kaydı · Tüm cihazlardan erişilebilir.");
+        return;
+      }
+      const localHash = remote.manifest ? (knownHash ?? await repository.documentDigest(getLectures())) : null;
       const currentEncoding = remote.manifest?.format === 2 && remote.manifest.partLength === root.LectureDocument?.partLength;
       const remoteHash = currentEncoding ? remote.manifest.digest : remote.lectures ? await repository.documentDigest(remote.lectures) : null;
       synchronized = Boolean(remote.manifest && (remoteHash === localHash || localStorage.getItem(SYNC_KEY) === localHash));
@@ -4169,6 +4202,7 @@ function openLecture(lectureId, startInPresentation = false) {
   });
 
   slidesContainer.innerHTML = "";
+  const slidesFragment = document.createDocumentFragment();
   lec.slides.forEach((s, idx) => {
     const slideEl = document.createElement("section");
     slideEl.className = "slide";
@@ -4193,18 +4227,10 @@ function openLecture(lectureId, startInPresentation = false) {
       <div class="slide-body-web ${visibility.web ? "" : "hidden"}" data-rendered="${needsWebBody}">${needsWebBody ? s.html || "" : ""}</div>
       </div>
     `;
-    slidesContainer.appendChild(slideEl);
     slideEl.querySelector("[data-slide-view-select]").value = effectiveMode;
+    slidesFragment.appendChild(slideEl);
   });
-
-  document.querySelectorAll(".btn-edit-this-slide").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      if (!isAdminAuthenticated || !currentLecture) return;
-      const idx = parseInt(btn.dataset.editSlideIdx, 10);
-      openEditLectureModal(currentLecture.id, idx);
-    });
-  });
+  slidesContainer.appendChild(slidesFragment);
 
   syncSlideViewSelectors();
   initSimulations();
@@ -6453,10 +6479,13 @@ function togglePen(forceState) {
   }
 }
 
+let drawingCanvasRect = null;
+
 function resizeDrawingCanvas() {
   const rect = slidesViewport.getBoundingClientRect();
   drawingCanvas.width = rect.width;
   drawingCanvas.height = rect.height;
+  drawingCanvasRect = null;
 }
 
 function clearCanvas() {
@@ -6466,14 +6495,14 @@ function clearCanvas() {
 drawingCanvas.addEventListener("mousedown", (e) => {
   if (!isPenActive) return;
   isDrawing = true;
-  const rect = drawingCanvas.getBoundingClientRect();
+  drawingCanvasRect = drawingCanvas.getBoundingClientRect();
   drawCtx.beginPath();
-  drawCtx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+  drawCtx.moveTo(e.clientX - drawingCanvasRect.left, e.clientY - drawingCanvasRect.top);
 });
 
 drawingCanvas.addEventListener("mousemove", (e) => {
   if (!isPenActive || !isDrawing) return;
-  const rect = drawingCanvas.getBoundingClientRect();
+  const rect = drawingCanvasRect || (drawingCanvasRect = drawingCanvas.getBoundingClientRect());
   drawCtx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
   drawCtx.strokeStyle = "#9b2226";
   drawCtx.lineWidth = 3;
@@ -6483,6 +6512,16 @@ drawingCanvas.addEventListener("mousemove", (e) => {
 
 window.addEventListener("mouseup", () => {
   isDrawing = false;
+  drawingCanvasRect = null;
+});
+
+slidesContainer.addEventListener("click", (e) => {
+  const btn = e.target.closest(".btn-edit-this-slide");
+  if (!btn) return;
+  e.stopPropagation();
+  if (!isAdminAuthenticated || !currentLecture) return;
+  const idx = parseInt(btn.dataset.editSlideIdx, 10);
+  openEditLectureModal(currentLecture.id, idx);
 });
 
 window.addEventListener("mousemove", (e) => {

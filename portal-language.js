@@ -7,37 +7,38 @@
     "script", "style", "[contenteditable]", "[data-language-toggle]",
     ".slide-kicker", ".slide > h2", ".slide-content > h2",
     ".slide-body-web", ".slide-body-ppt", ".edit-thumb-preview", ".edit-thumb-title",
-    ".edit-live-preview-stage",
+    ".edit-live-preview-stage", ".sim-readout",
     ".roster-item", "[data-roster-value]"
   ].join(",");
   let language = "en";
 
+  const ENGLISH_PATTERNS = [
+    [/^(.+) · HTML eklendi\. Kalıcı olması için Değişiklikleri Kaydet düğmesine basın\.$/, "$1 · HTML inserted. Select Save Changes to keep it."],
+    [/^Drive yedeği kaydediliyor · (\d+)\/(\d+) parça$/, "Saving Drive backup · $1/$2 parts"],
+    [/^Drive ders dosyaları kaydediliyor · (\d+)\/(\d+) dosya$/, "Saving lesson files to Drive · $1/$2 files"],
+    [/^Drive’a yükleniyor · %(\d+)$/, "Uploading to Drive · $1%"],
+    [/^Aktarım hazırlanıyor · (\d+) parça hazır$/, "Preparing transfer · $1 parts ready"],
+    [/^GitHub’a aktarılıyor · (\d+)\/(\d+) parça · %(\d+)$/, "Transferring to GitHub · $1/$2 parts · $3%"],
+    [/^(.+) · Yerel notlar korunuyor\. Yeniden aktarırken tamamlanan parçalar kullanılacak\.$/, (_, reason) => `${english(reason)} · Local notes are preserved. Retry Transfer to reuse completed parts.`],
+    [/^(\d+)\.\s*Hafta$/i, "Week $1"],
+    [/^(\d+)\.\s*Hafta:\s*(.+)$/i, (_, week, title) => `Week ${week}: ${english(title)}`],
+    [/^1 Slayt$/, "1 Slide"], [/^(\d+) Slayt$/, "$1 Slides"], [/^(\d+)\. Slayt$/, "Slide $1"],
+    [/^Slayt (\d+) \/ (\d+)$/, "Slide $1 / $2"],
+    [/^Adım (\d+)\/(\d+)$/, "Step $1/$2"],
+    [/^Seçili: Slayt (\d+) \/ (\d+)$/, "Selected: Slide $1 / $2"],
+    [/^(.+) — Dersi ve Slaytları Düzenle$/, "$1 — Edit Lesson and Slides"],
+    [/^(\d+) ders gösteriliyor\.$/, "$1 lessons shown."],
+    [/^(\d+) Yıldız Ver$/, "Rate $1 Stars"],
+    [/^\+ (\d+) ile (\d+) Arasına:$/, "+ Insert Between $1 and $2:"],
+    [/^Simülasyon \((.+)\)$/, "Simulation ($1)"],
+    [/^Teknik Simülasyon Slaytı \((.+)\)$/, "Technical Simulation Slide ($1)"],
+    [/^(\d+) oy$/, "$1 votes"],
+    [/^\((\d+) oy( • Sizin: (\d+)★)?\)$/, (_, count, vote, score) => `(${count} votes${vote ? ` • Yours: ${score}★` : ""})`]
+  ];
+
   function english(text) {
     if (Object.hasOwn(translations, text)) return translations[text];
-    const patterns = [
-      [/^(.+) · HTML eklendi\. Kalıcı olması için Değişiklikleri Kaydet düğmesine basın\.$/, "$1 · HTML inserted. Select Save Changes to keep it."],
-      [/^Drive yedeği kaydediliyor · (\d+)\/(\d+) parça$/, "Saving Drive backup · $1/$2 parts"],
-      [/^Drive ders dosyaları kaydediliyor · (\d+)\/(\d+) dosya$/, "Saving lesson files to Drive · $1/$2 files"],
-      [/^Drive’a yükleniyor · %(\d+)$/, "Uploading to Drive · $1%"],
-      [/^Aktarım hazırlanıyor · (\d+) parça hazır$/, "Preparing transfer · $1 parts ready"],
-      [/^GitHub’a aktarılıyor · (\d+)\/(\d+) parça · %(\d+)$/, "Transferring to GitHub · $1/$2 parts · $3%"],
-      [/^(.+) · Yerel notlar korunuyor\. Yeniden aktarırken tamamlanan parçalar kullanılacak\.$/, (_, reason) => `${english(reason)} · Local notes are preserved. Retry Transfer to reuse completed parts.`],
-      [/^(\d+)\.\s*Hafta$/i, "Week $1"],
-      [/^(\d+)\.\s*Hafta:\s*(.+)$/i, (_, week, title) => `Week ${week}: ${english(title)}`],
-      [/^1 Slayt$/, "1 Slide"], [/^(\d+) Slayt$/, "$1 Slides"], [/^(\d+)\. Slayt$/, "Slide $1"],
-      [/^Slayt (\d+) \/ (\d+)$/, "Slide $1 / $2"],
-      [/^Adım (\d+)\/(\d+)$/, "Step $1/$2"],
-      [/^Seçili: Slayt (\d+) \/ (\d+)$/, "Selected: Slide $1 / $2"],
-      [/^(.+) — Dersi ve Slaytları Düzenle$/, "$1 — Edit Lesson and Slides"],
-      [/^(\d+) ders gösteriliyor\.$/, "$1 lessons shown."],
-      [/^(\d+) Yıldız Ver$/, "Rate $1 Stars"],
-      [/^\+ (\d+) ile (\d+) Arasına:$/, "+ Insert Between $1 and $2:"],
-      [/^Simülasyon \((.+)\)$/, "Simulation ($1)"],
-      [/^Teknik Simülasyon Slaytı \((.+)\)$/, "Technical Simulation Slide ($1)"],
-      [/^(\d+) oy$/, "$1 votes"],
-      [/^\((\d+) oy( • Sizin: (\d+)★)?\)$/, (_, count, vote, score) => `(${count} votes${vote ? ` • Yours: ${score}★` : ""})`]
-    ];
-    for (const [pattern, replacement] of patterns) {
+    for (const [pattern, replacement] of ENGLISH_PATTERNS) {
       if (pattern.test(text)) return text.replace(pattern, replacement);
     }
     return text;
